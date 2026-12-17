@@ -1,0 +1,16 @@
+# Kerberos key material
+*.keytab
+*.keytab.*
+stash
+principal
+principal.*
+
+# Credential caches
+*.ccache
+
+# Secrets and environment files
+.env
+.env.*
+
+# Runtime logs
+*.log
