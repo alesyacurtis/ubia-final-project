@@ -58,3 +58,33 @@ The Kerberos Key Distribution Center is operational.
 Authentication, ticket issuance, ticket renewal,
 password policy enforcement and administrative
 functions have been verified.
+
+## Client Verification Results
+
+Client verification performed using:
+scripts/verify-client.sh
+
+Client:
+- Hostname: client.lab.test
+- IP address: 192.168.56.40
+
+| Test | Result |
+|---|---|
+| Kerberos utilities | PASS |
+| Client configuration | PASS |
+| Default Realm | PASS |
+| KDC hostname resolution | PASS |
+| KDC TCP connectivity | PASS |
+| TGT authentication | PASS |
+| TGT verification | PASS |
+| TGS request | PASS |
+| Service ticket verification | PASS |
+
+Total checks: 13
+Passed: 13
+Failed: 0
+
+Negotiated encryption:
+AES256-CTS-HMAC-SHA1-96
+
+Status: CLIENT VERIFICATION SUCCESSFUL
