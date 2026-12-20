@@ -1,0 +1,59 @@
+dn: ou=People,dc=lab,dc=test
+objectClass: organizationalUnit
+ou: People
+
+dn: ou=Groups,dc=lab,dc=test
+objectClass: organizationalUnit
+ou: Groups
+
+dn: cn=nfs_users,ou=Groups,dc=lab,dc=test
+objectClass: posixGroup
+cn: nfs_users
+gidNumber: 5001
+memberUid: nfsuser
+memberUid: nfsadmin
+
+dn: cn=nfs_admins,ou=Groups,dc=lab,dc=test
+objectClass: posixGroup
+cn: nfs_admins
+gidNumber: 5002
+memberUid: nfsadmin
+
+dn: cn=nfsguest,ou=Groups,dc=lab,dc=test
+objectClass: posixGroup
+cn: nfsguest
+gidNumber: 5003
+memberUid: nfsguest
+
+dn: uid=nfsuser,ou=People,dc=lab,dc=test
+objectClass: inetOrgPerson
+objectClass: posixAccount
+cn: NFS User
+sn: User
+uid: nfsuser
+uidNumber: 5001
+gidNumber: 5001
+homeDirectory: /home/nfsuser
+loginShell: /bin/bash
+
+dn: uid=nfsadmin,ou=People,dc=lab,dc=test
+objectClass: inetOrgPerson
+objectClass: posixAccount
+cn: NFS Admin
+sn: Admin
+uid: nfsadmin
+uidNumber: 5002
+gidNumber: 5002
+homeDirectory: /home/nfsadmin
+loginShell: /bin/bash
+
+dn: uid=nfsguest,ou=People,dc=lab,dc=test
+objectClass: inetOrgPerson
+objectClass: posixAccount
+cn: NFS Guest
+sn: Guest
+uid: nfsguest
+uidNumber: 5003
+gidNumber: 5003
+homeDirectory: /home/nfsguest
+loginShell: /bin/bash
