@@ -1,0 +1,33 @@
+# file: /srv/nfs/shared
+# owner: 0
+# group: 5001
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+default:user::rwx
+default:group::rwx
+default:other::---
+
+# file: /srv/nfs/private
+# owner: 0
+# group: 5002
+# flags: -s-
+user::rwx
+group::rwx
+other::---
+default:user::rwx
+default:group::rwx
+default:other::---
+
+# file: /srv/nfs/readonly
+# owner: 0
+# group: 5001
+# flags: -s-
+user::rwx
+group::r-x
+other::---
+default:user::rwx
+default:group::r-x
+default:other::---
+
