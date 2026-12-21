@@ -1,11 +1,11 @@
-# Настройка OpenLDAP и SSSD для NFS
+# Setting up OpenLDAP and SSSD for NFS
 
-Эта инструкция рассчитана на Ubuntu 22.04/24.04. Сервер OpenLDAP работает на
-`kdc.lab.test` (`192.168.56.10`). Служба SSSD получает из LDAP пользователей
-и группы на `nfs-server.lab.test` (`192.168.56.30`) и `client.lab.test`
-(`192.168.56.40`).
+This guide covers Ubuntu 22.04 and 24.04. OpenLDAP runs on
+`kdc.lab.test` (`192.168.56.10`). SSSD retrieves users and groups
+from LDAP on `nfs-server.lab.test` (`192.168.56.30`) and
+`client.lab.test` (`192.168.56.40`).
 
-Выполняй команды из корня репозитория на каждой машине. Для нового клона:
+Run the commands from the repository root on the indicated machine. For a fresh clone:
 
 ```bash
 git clone --branch feature/ldap-unix-auth \
@@ -13,11 +13,11 @@ git clone --branch feature/ldap-unix-auth \
 cd ubia-final-project
 ```
 
-На сервере LDAP и его клиентах команда `getent ahostsv4 kdc.lab.test`
-должна показывать `192.168.56.10`. В LDAP-запросах используй имя
-`kdc.lab.test`, поскольку на него выпущен TLS-сертификат.
+On the LDAP server and its clients, `getent ahostsv4 kdc.lab.test`
+should return `192.168.56.10`. Use `kdc.lab.test` in LDAP requests
+because the TLS certificate was issued for that hostname.
 
-## 1. Установи OpenLDAP на kdc.lab.test
+## 1. Install OpenLDAP on kdc.lab.test
 
 ```bash
 sudo apt update
@@ -27,15 +27,17 @@ sudo ldapsearch -Q -LLL -Y EXTERNAL -H ldapi:/// \
   -b cn=config '(olcSuffix=*)' olcSuffix olcRootDN
 ```
 
-Ожидаемый суффикс каталога — `dc=lab,dc=test`, а DN администратора —
-`cn=admin,dc=lab,dc=test`. Если на свежей установке суффикс другой,
-выполни `sudo dpkg-reconfigure slapd`. Укажи домен `lab.test`, организацию
-`UBIA Lab` и задай пароль администратора LDAP. После этого повтори проверку.
+The expected directory suffix is `dc=lab,dc=test` and the administrator DN is
+`cn=admin,dc=lab,dc=test`. If a fresh installation uses a different suffix,
+run `sudo dpkg-reconfigure slapd`. Enter `lab.test` as the domain and
+`UBIA Lab` as the organization, then set the LDAP administrator password.
+Repeat the check.
 
-## 2. Выпусти сертификаты для StartTLS на kdc.lab.test
+## 2. Issue StartTLS certificates on kdc.lab.test
 
-Выполни блок один раз на новом стенде. Если CA уже создан, используй
-существующие сертификаты, чтобы сохранить доверие настроенных клиентов.
+Run this block once on a new testbed. If the certificate authority (CA)
+already exists, reuse the existing certificates to keep the configured
+clients' trust settings valid.
 
 ```bash
 (
@@ -45,7 +47,7 @@ sudo ldapsearch -Q -LLL -Y EXTERNAL -H ldapi:/// \
   cd ~/ubia-lab-pki
 
   if [[ -e ca.key || -e ca.crt ]]; then
-    echo 'Лабораторный CA уже существует. Используй существующие файлы.'
+    echo 'The lab CA already exists. Reuse the existing files.'
     exit 1
   fi
 
@@ -75,10 +77,11 @@ EOF
 )
 ```
 
-## 3. Примени настройки TLS и ACL на kdc.lab.test
+## 3. Apply the TLS and access control settings on kdc.lab.test
 
-Выполни из корня репозитория. Эти ACL разрешают чтение тестовых POSIX-записей
-через TLS. Право изменять каталог остаётся у администратора LDAP.
+Run these commands from the repository root. These access control lists
+(ACLs) allow the test POSIX entries to be read over TLS. Only the LDAP
+administrator can modify the directory.
 
 ```bash
 sudo ldapmodify -Q -Y EXTERNAL -H ldapi:/// -f ldap/ldif/tls.ldif
@@ -93,7 +96,7 @@ sudo ldapmodify -Q -Y EXTERNAL -H ldapi:/// -f ldap/ldif/tls.ldif
   )"
 
   if [[ -z "$database_dn" || "$database_dn" == *$'\n'* ]]; then
-    echo 'Ожидалась ровно одна LDAP-база с суффиксом dc=lab,dc=test.'
+    echo 'Expected exactly one LDAP database with the suffix dc=lab,dc=test.'
     exit 1
   fi
 
@@ -105,13 +108,13 @@ export LDAPTLS_CACERT=/usr/local/share/ca-certificates/ubia-lab-ca.crt
 ldapwhoami -x -ZZ -H ldap://kdc.lab.test
 ```
 
-Ожидаемый результат `ldapwhoami` — `anonymous`. Это значит, что соединение
-через StartTLS установлено и запрос выполнен без входа под администратором.
+The expected output from `ldapwhoami` is `anonymous`. This indicates
+that the connection used StartTLS and the request ran with an anonymous bind.
 
-## 4. Импортируй пользователей и группы на kdc.lab.test
+## 4. Import users and groups on kdc.lab.test
 
-На свежем каталоге импортируй LDIF один раз. При запросе введи пароль
-администратора LDAP.
+Import the LDIF once on a fresh directory. Enter the LDAP administrator
+password when prompted.
 
 ```bash
 export LDAPTLS_CACERT=/usr/local/share/ca-certificates/ubia-lab-ca.crt
@@ -124,22 +127,21 @@ ldapsearch -x -ZZ -LLL -H ldap://kdc.lab.test \
   uid uidNumber gidNumber
 ```
 
-Ожидаются три записи:
+The query should return these three accounts.
 
-| Пользователь | UID | Основная группа | Дополнительная группа |
+| User | UID | Primary group | Supplementary group |
 |---|---:|---|---|
 | `nfsuser` | `5001` | `nfs_users` (`5001`) | — |
 | `nfsadmin` | `5002` | `nfs_admins` (`5002`) | `nfs_users` (`5001`) |
 | `nfsguest` | `5003` | `nfsguest` (`5003`) | — |
 
-## 5. Подключи SSSD на nfs-server.lab.test
+## 5. Configure SSSD on nfs-server.lab.test
 
-Скопируй публичный сертификат CA со своего LDAP-сервера. Исходный путь
-на `kdc.lab.test` — `/usr/local/share/ca-certificates/ubia-lab-ca.crt`.
-На NFS-сервере сохрани файл как `~/ubia-lab-ca.crt`. Закрытые ключи
-остаются на сервере LDAP.
+Copy the public CA certificate from
+`/usr/local/share/ca-certificates/ubia-lab-ca.crt` on `kdc.lab.test` to
+`~/ubia-lab-ca.crt` on the NFS server. Keep the private keys on the LDAP server.
 
-На NFS-сервере выполни из корня репозитория:
+On the NFS server, run the following from the repository root.
 
 ```bash
 sudo apt update
@@ -154,7 +156,7 @@ LDAPTLS_CACERT=/usr/local/share/ca-certificates/ubia-lab-ca.crt \
   -b 'ou=People,dc=lab,dc=test' '(uid=nfsuser)' uid uidNumber gidNumber
 ```
 
-Если запрос показывает `nfsuser` с UID и GID `5001`, установи шаблон SSSD:
+If the query returns `nfsuser` with UID and GID `5001`, install the SSSD profile.
 
 ```bash
 sudo install -o root -g root -m 0600 \
@@ -164,9 +166,9 @@ sudo systemctl enable sssd
 sudo systemctl restart sssd
 ```
 
-Проверь, что строки `passwd:` и `group:` в `/etc/nsswitch.conf` содержат
-`sss`. Если его нет, добавь `sss` через `sudoedit /etc/nsswitch.conf`,
-сохранив текущие источники и их порядок.
+Check that the `passwd:` and `group:` entries in `/etc/nsswitch.conf` include
+`sss`. If either entry is missing `sss`, add it with
+`sudoedit /etc/nsswitch.conf`, preserving the existing sources and their order.
 
 ```bash
 grep -E '^(passwd|group):' /etc/nsswitch.conf
@@ -177,57 +179,58 @@ getent -s files group nfs_users nfs_admins nfsguest
 id nfsadmin
 ```
 
-`getent -s sss` проверяет записи из SSSD. `getent -s files` показывает
-локальные записи. Если одни и те же имена есть в обоих источниках,
-согласуй переход с локальных записей на LDAP перед общей демонстрацией.
-При порядке `files ... sss` локальная запись пользователя может иметь
-приоритет. В итоговом `id nfsadmin` ожидаются основная группа
-`5002(nfs_admins)` и дополнительная `5001(nfs_users)`.
+`getent -s sss` checks entries returned by SSSD. `getent -s files` checks
+local entries. If the same names appear in both sources, coordinate the
+migration from local accounts to LDAP before the shared demonstration.
+With `files ... sss`, a local user entry may take precedence.
+The `id nfsadmin` output should show primary group `5002(nfs_admins)`
+and supplementary group `5001(nfs_users)`.
 
-На `client.lab.test` можно повторить этот этап для проверки поиска
-пользователей до подключения Kerberos и PAM.
+You can repeat this step on `client.lab.test` to verify identity lookup
+before configuring Kerberos and PAM.
 
-## 6. Сверь числовые группы в правах NFS
+## 6. Check the numeric group IDs on the NFS exports
 
-На NFS-сервере запусти `getfacl -n` для фактических путей экспортов
-и сравни права с настройками участника 3:
+On the NFS server, run `getfacl -n` on the actual export paths and compare
+the permissions with the NFS configuration prepared by Participant 3.
 
-| Каталог | Группа | Ожидаемые права группы |
+| Directory | Group | Expected group access |
 |---|---|---|
-| `shared` | `nfs_users` (`5001`) | Чтение и запись |
-| `private` | `nfs_admins` (`5002`) | Чтение и запись |
-| `readonly` | `nfs_users` (`5001`) | Чтение |
+| `shared` | `nfs_users` (`5001`) | Read and write |
+| `private` | `nfs_admins` (`5002`) | Read and write |
+| `readonly` | `nfs_users` (`5001`) | Read only |
 
-## Вход через Kerberos и PAM
+## Kerberos and PAM login
 
-Используй `sssd-nss.conf` на NFS-сервере для получения пользователей и групп.
-На клиенте `client.lab.test` используй `sssd-pam.conf` для получения тех же
-пользователей из LDAP и проверки паролей через Kerberos.
+Use `sssd-nss.conf` on the NFS server for user and group lookup. On
+`client.lab.test`, use `sssd-pam.conf` to retrieve the same LDAP
+identities and verify passwords through Kerberos.
 
-### Подготовка KDC и клиента
+### Prepare the KDC and client
 
-В realm `LAB.TEST` должны существовать `nfsuser@LAB.TEST`,
-`nfsadmin@LAB.TEST` и `nfsguest@LAB.TEST`. Также нужен машинный principal
-`host/client.lab.test@LAB.TEST`, ключ которого устанавливается на клиенте
-в `/etc/krb5.keytab` с правами `0600`.
+The `LAB.TEST` realm must contain `nfsuser@LAB.TEST`, `nfsadmin@LAB.TEST`,
+and `nfsguest@LAB.TEST`. It also needs the host principal
+`host/client.lab.test@LAB.TEST`. Install that principal's key in
+`/etc/krb5.keytab` on the client with mode `0600`.
 
-Для Ubuntu 24.04 установи KDC штатными пакетами `krb5-kdc` и
-`krb5-admin-server`. Используй `krb5.conf`, `kdc.conf` и `kadm5.acl`
-из папки `kerberos-authentication/kdc/`. На свежем сервере после установки
-конфигурации создай realm командой `sudo krb5_newrealm`. Скрипты
-`install-kdc.sh` и `configure-realm.sh` в модуле рассчитаны на Ubuntu 22.04.
+On Ubuntu 24.04, install the KDC using the distribution packages
+`krb5-kdc` and `krb5-admin-server`. Use `krb5.conf`, `kdc.conf`, and
+`kadm5.acl` from `kerberos-authentication/kdc/`. On a fresh server,
+install these configurations and initialize the realm with
+`sudo krb5_newrealm`. The module's `install-kdc.sh` and
+`configure-realm.sh` scripts target Ubuntu 22.04.
 
-Если на отдельном стенде с MIT Kerberos и OpenLDAP возникает ошибка
-`PAC check failed` после успешной проверки TGT по keytab, проверь
-конфигурацию KDC. Для нашего самостоятельного realm, где UID и группы
-берутся из LDAP, параметр `disable_pac = true` добавляется в секцию
-`LAB.TEST` файла `/etc/krb5kdc/kdc.conf`, после чего перезапускается
-`krb5-kdc`. На клиенте проверка TGT остаётся включённой
-(`krb5_validate = true`).
+If a separate MIT Kerberos and OpenLDAP lab reports `PAC check failed`
+after successfully validating the TGT against the keytab, check the KDC
+configuration. In our standalone realm, LDAP supplies the UIDs and group
+memberships. Set `disable_pac = true` in the `LAB.TEST` realm section of
+`/etc/krb5kdc/kdc.conf` and restart `krb5-kdc`. Keep TGT validation
+enabled on the client with `krb5_validate = true`.
 
-### Настройка PAM на клиенте
+### Configure PAM on the client
 
-При уже работающих LDAP, NSS и StartTLS выполни из корня репозитория:
+Once LDAP, NSS, and StartTLS are working, run these commands from the
+repository root.
 
 ```bash
 sudo apt install -y krb5-user sssd-krb5 libpam-sss
@@ -241,32 +244,37 @@ sudo pam-auth-update --enable mkhomedir
 sudo systemctl restart sssd
 ```
 
-В списке keytab ожидается `host/client.lab.test@LAB.TEST`.
-Из обычной сессии локального пользователя проверь вход под LDAP-пользователем:
+The keytab listing should include `host/client.lab.test@LAB.TEST`. For a
+preliminary check, switch from an ordinary local user session with
+`su - nfsuser` and enter the user's Kerberos password.
+
+For the final console login test, sign out of the local account on
+`client.lab.test` and sign in directly as `nfsuser` at the GNS3 console.
+Run the following checks in the new session.
 
 ```bash
-su - nfsuser
 whoami
 id
 pwd
 klist
 ```
 
-Вводи Kerberos-пароль пользователя. Выполняй `klist` сразу после входа,
-до ручного `kinit`. Повтори проверку для `nfsadmin` и `nfsguest`.
+Run `klist` immediately after signing in, before running `kinit`
+manually. Repeat the console test for `nfsadmin` and `nfsguest`.
 
-### Фактические результаты
+### Observed results
 
-На `client.lab.test` с Ubuntu 24.04.1 LTS успешно проверен вход через PAM
-командой `su -` для всех трёх пользователей. При первом входе были созданы
-домашние каталоги. В каждой новой сессии `klist` показал
-`krbtgt/LAB.TEST@LAB.TEST` для соответствующего principal.
+All three users signed in through PAM at the GNS3 console on
+`client.lab.test` running Ubuntu 24.04.1 LTS. PAM created their home
+directories on first login. In each new session, `klist` showed the
+ticket-granting ticket `krbtgt/LAB.TEST@LAB.TEST` for the corresponding
+user principal.
 
-| Пользователь | UID | Основная группа | Дополнительная группа | Домашний каталог |
+| User | UID | Primary group | Supplementary group | Home directory |
 |---|---:|---|---|---|
 | `nfsuser` | `5001` | `nfs_users` (`5001`) | — | `/home/nfsuser` |
 | `nfsadmin` | `5002` | `nfs_admins` (`5002`) | `nfs_users` (`5001`) | `/home/nfsadmin` |
 | `nfsguest` | `5003` | `nfsguest` (`5003`) | — | `/home/nfsguest` |
 
-Проверка доступа к `shared`, `private` и `readonly` через NFS с
-`sec=krb5p` проводится на общем стенде с NFS-сервером.
+We also verified access to `shared`, `private`, and `readonly` over NFS
+using `sec=krb5p` on the shared GNS3 testbed.
