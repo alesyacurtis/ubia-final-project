@@ -1,0 +1,8 @@
+dn: @DATABASE_DN@
+changetype: modify
+replace: olcSecurity
+olcSecurity: simple_bind=128
+-
+replace: olcAccess
+olcAccess: {0}to attrs=userPassword,shadowLastChange by * none
+olcAccess: {1}to * by tls_ssf=128 read by * none
