@@ -1,0 +1,6 @@
+/srv/nfs/shared
+		192.168.56.40(sync,wdelay,hide,no_subtree_check,sec=sys,rw,secure,root_squash,no_all_squash)
+/srv/nfs/private
+		192.168.56.40(sync,wdelay,hide,no_subtree_check,sec=sys,rw,secure,root_squash,no_all_squash)
+/srv/nfs/readonly
+		192.168.56.40(sync,wdelay,hide,no_subtree_check,sec=sys,ro,secure,root_squash,no_all_squash)

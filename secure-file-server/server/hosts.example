@@ -1,0 +1,3 @@
+192.168.56.10 kdc.lab.test kdc
+192.168.56.30 nfs-server.lab.test nfs-server
+192.168.56.40 client.lab.test client
